@@ -1,0 +1,312 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="A playful puffle-powered Pong game by Owen Hammond.">
+  <meta name="theme-color" content="#0c1835">
+  <title>Puffle Bounce | Owen Hammond</title>
+  <style>
+    :root { color-scheme: dark; --night: #101833; --panel: #1a2648; --cream: #fff8e8; --muted: #c2cce4; --gold: #ffd66e; --cyan: #7ce7e2; }
+    * { box-sizing: border-box; }
+    body { min-height: 100vh; margin: 0; color: var(--cream); background: radial-gradient(ellipse at 50% 0, #293765, var(--night) 50rem); font: 16px/1.5 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+    a { color: var(--gold); text-underline-offset: .2em; }
+    button { font: inherit; }
+    .topbar { width: min(1080px, 92%); margin: auto; padding: 1.15rem 0; display: flex; justify-content: space-between; gap: 1rem; border-bottom: 1px solid rgba(255,255,255,.13); font-size: .9rem; }
+    .topbar a { text-decoration: none; }
+    .topbar a:hover { text-decoration: underline; }
+    .topbar .brand { color: var(--cream); font-weight: 800; letter-spacing: .08em; text-transform: uppercase; }
+    main { width: min(1000px, 92%); margin: 0 auto; padding: 3rem 0 4rem; }
+    .intro { max-width: 700px; margin: 0 auto 1.8rem; text-align: center; }
+    .eyebrow { margin: 0 0 .5rem; color: var(--cyan); font-size: .74rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
+    h1 { margin: 0; font-size: clamp(2.7rem, 7vw, 4.5rem); line-height: 1.04; letter-spacing: -.055em; }
+    .intro p:last-child { max-width: 620px; margin: .85rem auto 0; color: var(--muted); font-size: 1.05rem; }
+    .game-shell { padding: clamp(.85rem, 3vw, 1.5rem); border: 1px solid rgba(255,255,255,.14); border-radius: 18px; background: linear-gradient(145deg, rgba(31,45,82,.97), rgba(19,30,58,.98)); box-shadow: 0 28px 70px rgba(0,0,0,.28); }
+    .scoreboard { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: .75rem; max-width: 450px; margin: 0 auto 1rem; text-align: center; }
+    .score-side { display: flex; align-items: center; justify-content: center; gap: .65rem; }
+    .score-name { display: block; color: var(--muted); font-size: .69rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .score-number { display: block; font-size: 2rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
+    .score-divider { color: rgba(255,255,255,.35); font-size: 1.2rem; }
+    .puffle-chip { width: 34px; height: 34px; flex: 0 0 34px; border: 2px solid rgba(255,255,255,.65); border-radius: 50%; background: var(--puffle-color, #42a8ff); box-shadow: inset -4px -5px 0 rgba(0,0,0,.16), 0 3px 10px rgba(0,0,0,.2); position: relative; }
+    .puffle-chip::before { content: "••"; position: absolute; top: 7px; left: 6px; color: #18213b; font-size: 10px; letter-spacing: 3px; }
+    .current-puffle { min-height: 1.4em; margin: 0 0 .8rem; color: var(--gold); font-size: .88rem; font-weight: 800; text-align: center; }
+    .court { position: relative; overflow: hidden; border: 2px solid rgba(255,255,255,.82); border-radius: 12px; background: #142e50; box-shadow: inset 0 0 60px rgba(6,12,31,.38); }
+    canvas { display: block; width: 100%; height: auto; touch-action: none; outline: none; }
+    canvas:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; }
+    .overlay { position: absolute; inset: 0; display: grid; place-items: center; padding: 1rem; background: rgba(8,16,36,.64); text-align: center; backdrop-filter: blur(4px); }
+    .overlay[hidden] { display: none; }
+    .overlay-card { max-width: 480px; padding: clamp(1.1rem, 4vw, 2rem); border: 1px solid rgba(255,255,255,.2); border-radius: 14px; background: rgba(26,38,72,.94); box-shadow: 0 18px 50px rgba(0,0,0,.3); }
+    .overlay-card h2 { margin: 0 0 .45rem; font-size: clamp(1.5rem, 4vw, 2rem); }
+    .overlay-card p { margin: 0 0 1rem; color: var(--muted); }
+    .primary-button, .secondary-button, .touch-button { min-height: 44px; border-radius: 8px; cursor: pointer; font-weight: 800; transition: transform .15s ease, filter .15s ease, background .15s ease; }
+    .primary-button { padding: .7rem 1.2rem; border: 0; background: var(--gold); color: #1e2540; }
+    .primary-button:hover, .secondary-button:hover, .touch-button:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .secondary-button { padding: .6rem .9rem; border: 1px solid rgba(255,255,255,.23); background: rgba(255,255,255,.06); color: var(--cream); }
+    .primary-button:focus-visible, .secondary-button:focus-visible, .touch-button:focus-visible, a:focus-visible { outline: 3px solid #fff1ad; outline-offset: 3px; }
+    .game-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .8rem; margin-top: .9rem; }
+    .control-hint { margin: 0; color: var(--muted); font-size: .85rem; }
+    kbd { padding: .16rem .38rem; border: 1px solid rgba(255,255,255,.24); border-radius: 4px; background: rgba(255,255,255,.08); color: var(--cream); font: 700 .78rem/1.4 ui-monospace, monospace; }
+    .touch-controls { display: none; gap: .6rem; }
+    .touch-button { width: 62px; border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: var(--cream); font-size: 1.25rem; touch-action: none; }
+    .fine-print { max-width: 680px; margin: 1rem auto 0; color: rgba(194,204,228,.72); font-size: .78rem; text-align: center; }
+    @media (pointer: coarse) { .touch-controls { display: flex; } }
+    @media (max-width: 560px) { main { padding-top: 2.2rem; } .topbar { width: 90%; font-size: .78rem; } .scoreboard { gap: .25rem; } .score-side { gap: .35rem; } .score-name { font-size: .61rem; } .puffle-chip { width: 29px; height: 29px; flex-basis: 29px; } .game-controls { justify-content: center; } .control-hint { width: 100%; text-align: center; } }
+    @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; } }
+  </style>
+</head>
+<body>
+  <nav class="topbar" aria-label="Site navigation"><a class="brand" href="fromscratch.html">Owen Hammond</a><a href="fromscratch.html">← Back to the scuba page</a></nav>
+  <main>
+    <header class="intro"><p class="eyebrow">A tiny arcade on the iceberg</p><h1>Puffle Bounce</h1><p>Play Pong against the Puffle Keeper. Every time the ball bounces off a paddle, it transforms into a different colorful puffle. First to seven points wins!</p></header>
+    <section class="game-shell" aria-label="Puffle Bounce game">
+      <div class="scoreboard" aria-label="Scoreboard">
+        <div class="score-side"><span class="puffle-chip" id="player-chip" aria-hidden="true"></span><span><span class="score-name">You</span><span class="score-number" id="player-score">0</span></span></div>
+        <span class="score-divider" aria-hidden="true">:</span>
+        <div class="score-side"><span><span class="score-name">Puffle Keeper</span><span class="score-number" id="cpu-score">0</span></span><span class="puffle-chip" style="--puffle-color:#49aaff" aria-hidden="true"></span></div>
+      </div>
+      <p class="current-puffle" id="current-puffle" aria-live="polite">Ball puffle: Blue</p>
+      <div class="court">
+        <canvas id="game" width="960" height="560" tabindex="0" aria-label="Pong court. Use W and S or the up and down arrow keys to move your paddle. First to seven points wins."></canvas>
+        <div class="overlay" id="overlay">
+          <div class="overlay-card"><p class="eyebrow">Ready to rally?</p><h2 id="overlay-title">Puffles on the court!</h2><p id="overlay-copy">Move your paddle, return the puffle, and watch its color change on every paddle bounce.</p><button class="primary-button" id="start-button" type="button">Start game</button></div>
+        </div>
+      </div>
+      <div class="game-controls"><p class="control-hint">Move with <kbd>W</kbd> <kbd>S</kbd> or <kbd>↑</kbd> <kbd>↓</kbd>. You can also drag your paddle on the court.</p><div class="touch-controls" aria-label="Touch paddle controls"><button class="touch-button" id="up-button" type="button" aria-label="Move paddle up">↑</button><button class="touch-button" id="down-button" type="button" aria-label="Move paddle down">↓</button></div><button class="secondary-button" id="pause-button" type="button" disabled>Pause</button></div>
+    </section>
+    <p class="fine-print">The puffle faces in this mini-game are original, simple drawings inspired by the familiar Club Penguin puffle colors.</p>
+  </main>
+  <script>
+    (() => {
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const overlay = document.getElementById('overlay');
+      const overlayTitle = document.getElementById('overlay-title');
+      const overlayCopy = document.getElementById('overlay-copy');
+      const startButton = document.getElementById('start-button');
+      const pauseButton = document.getElementById('pause-button');
+      const scoreNodes = { player: document.getElementById('player-score'), cpu: document.getElementById('cpu-score') };
+      const currentPuffleLabel = document.getElementById('current-puffle');
+      const playerChip = document.getElementById('player-chip');
+      const W = canvas.width;
+      const H = canvas.height;
+      const goal = 7;
+      const puffles = [
+        { name: 'Blue', color: '#2494ef', dark: '#0870c5' },
+        { name: 'Red', color: '#f0444d', dark: '#ba2632' },
+        { name: 'Pink', color: '#ff84c7', dark: '#d84396' },
+        { name: 'Black', color: '#45465d', dark: '#212233' },
+        { name: 'Green', color: '#51d45f', dark: '#299438' },
+        { name: 'Purple', color: '#a56bea', dark: '#7141b8' },
+        { name: 'Yellow', color: '#ffd54b', dark: '#e29d16' },
+        { name: 'White', color: '#f4f4f4', dark: '#c7d3df' },
+        { name: 'Orange', color: '#ff9639', dark: '#d9671e' },
+        { name: 'Brown', color: '#a66b42', dark: '#704127' },
+        { name: 'Rainbow', color: 'rainbow', dark: '#5e58c9' },
+        { name: 'Gold', color: '#f6c84b', dark: '#cf941d' }
+      ];
+      const keys = new Set();
+      const paddle = { w: 17, h: 112, margin: 35, speed: 7.2, playerY: H / 2 - 56, cpuY: H / 2 - 56 };
+      const ball = { x: W / 2, y: H / 2, r: 20, vx: 5.2, vy: 2.5, puffleIndex: 0 };
+      const state = { mode: 'ready', playerScore: 0, cpuScore: 0, lastFrame: 0, particles: [], playerTarget: null };
+      let touchDirection = 0;
+
+      function puffleGradient() {
+        const puffle = puffles[ball.puffleIndex];
+        if (puffle.color !== 'rainbow') return puffle.color;
+        const gradient = ctx.createLinearGradient(ball.x - ball.r, ball.y, ball.x + ball.r, ball.y);
+        gradient.addColorStop(0, '#f34b56'); gradient.addColorStop(.22, '#ffb83f'); gradient.addColorStop(.43, '#ffe85a');
+        gradient.addColorStop(.63, '#55d76a'); gradient.addColorStop(.82, '#4b9cff'); gradient.addColorStop(1, '#bd63df');
+        return gradient;
+      }
+
+      function drawPuffle(x, y, radius, colorIndex, lookLeft = false) {
+        const p = puffles[colorIndex];
+        const oldX = ball.x; const oldY = ball.y; const oldIndex = ball.puffleIndex;
+        ball.x = x; ball.y = y; ball.puffleIndex = colorIndex;
+        ctx.save();
+        ctx.translate(x, y);
+        if (lookLeft) ctx.scale(-1, 1);
+        ctx.shadowColor = 'rgba(0,0,0,.28)'; ctx.shadowBlur = radius * .45; ctx.shadowOffsetY = radius * .22;
+        ctx.beginPath(); ctx.arc(0, 0, radius * .88, 0, Math.PI * 2); ctx.fillStyle = puffleGradient(); ctx.fill();
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        // A soft, spiky puffle silhouette.
+        ctx.fillStyle = puffleGradient();
+        for (let i = 0; i < 7; i += 1) {
+          const angle = -Math.PI * .78 + i * (Math.PI * .56 / 6);
+          const tx = Math.cos(angle) * radius * .69;
+          const ty = Math.sin(angle) * radius * .69 - radius * .35;
+          ctx.beginPath(); ctx.arc(tx, ty, radius * (.27 + (i % 2) * .035), 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.beginPath(); ctx.ellipse(-radius * .34, -radius * .26, radius * .12, radius * .19, -.2, 0, Math.PI * 2); ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fill();
+        // Big friendly eyes and a small smile.
+        const eyeY = radius * .02;
+        for (const eyeX of [-radius * .28, radius * .28]) {
+          ctx.beginPath(); ctx.ellipse(eyeX, eyeY, radius * .14, radius * .2, 0, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+          ctx.beginPath(); ctx.arc(eyeX + radius * .045, eyeY + radius * .035, radius * .075, 0, Math.PI * 2); ctx.fillStyle = '#17223e'; ctx.fill();
+          ctx.beginPath(); ctx.arc(eyeX + radius * .065, eyeY + radius * .008, radius * .025, 0, Math.PI * 2); ctx.fillStyle = '#fff'; ctx.fill();
+        }
+        ctx.beginPath(); ctx.moveTo(-radius * .15, radius * .36); ctx.quadraticCurveTo(0, radius * .49, radius * .15, radius * .36); ctx.strokeStyle = '#24304b'; ctx.lineWidth = Math.max(1.6, radius * .055); ctx.lineCap = 'round'; ctx.stroke();
+        ctx.restore();
+        ball.x = oldX; ball.y = oldY; ball.puffleIndex = oldIndex;
+      }
+
+      function drawCourt() {
+        ctx.clearRect(0, 0, W, H);
+        const bg = ctx.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#193c65'); bg.addColorStop(1, '#102443');
+        ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+        // Center line and face-off circle.
+        ctx.save(); ctx.strokeStyle = 'rgba(220,239,255,.34)'; ctx.lineWidth = 3; ctx.setLineDash([13, 14]);
+        ctx.beginPath(); ctx.moveTo(W / 2, 0); ctx.lineTo(W / 2, H); ctx.stroke(); ctx.setLineDash([]);
+        ctx.beginPath(); ctx.arc(W / 2, H / 2, 86, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        // Subtle rink marks.
+        ctx.strokeStyle = 'rgba(124,231,226,.14)'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(22, 36); ctx.lineTo(110, 36); ctx.lineTo(110, H - 36); ctx.lineTo(22, H - 36); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(W - 22, 36); ctx.lineTo(W - 110, 36); ctx.lineTo(W - 110, H - 36); ctx.lineTo(W - 22, H - 36); ctx.stroke();
+        drawPaddle(paddle.margin, paddle.playerY, '#8ce6e4');
+        drawPaddle(W - paddle.margin - paddle.w, paddle.cpuY, '#ffd66e');
+        state.particles = state.particles.filter(p => p.life > 0);
+        state.particles.forEach(p => { ctx.globalAlpha = Math.max(0, p.life / 28); ctx.fillStyle = p.color; ctx.beginPath(); ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2); ctx.fill(); });
+        ctx.globalAlpha = 1;
+        drawPuffle(ball.x, ball.y, ball.r, ball.puffleIndex);
+      }
+
+      function drawPaddle(x, y, color) {
+        ctx.save(); ctx.shadowColor = color; ctx.shadowBlur = 16; ctx.fillStyle = color;
+        ctx.beginPath(); ctx.roundRect(x, y, paddle.w, paddle.h, 9); ctx.fill(); ctx.restore();
+      }
+
+      function updateChip() {
+        const current = puffles[ball.puffleIndex];
+        playerChip.style.setProperty('--puffle-color', current.color === 'rainbow' ? '#9a6bdd' : current.color);
+        currentPuffleLabel.textContent = `Ball puffle: ${current.name}`;
+      }
+
+      function resetBall(direction) {
+        ball.x = W / 2; ball.y = H / 2;
+        const angle = (Math.random() * .72 - .36);
+        const speed = 5.1;
+        ball.vx = direction * speed * Math.cos(angle);
+        ball.vy = speed * Math.sin(angle) + (Math.random() - .5) * 1.2;
+      }
+
+      function puff(x, y) {
+        const p = puffles[ball.puffleIndex];
+        const baseColor = p.color === 'rainbow' ? '#a975ff' : p.color;
+        for (let i = 0; i < 15; i += 1) {
+          const angle = Math.random() * Math.PI * 2; const speed = 1.3 + Math.random() * 4;
+          state.particles.push({ x, y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, size: 2 + Math.random() * 4, color: baseColor, life: 28 });
+        }
+      }
+
+      function changePuffle(x, y) {
+        ball.puffleIndex = (ball.puffleIndex + 1) % puffles.length;
+        updateChip(); puff(x, y);
+      }
+
+      function accelerateBounce(direction, offset) {
+        ball.vy = clamp(ball.vy + offset * 2.1, -9, 9);
+        const speed = Math.min(11.5, Math.hypot(ball.vx, ball.vy) * 1.1);
+        const angle = clamp(Math.atan2(ball.vy, Math.abs(ball.vx)), -Math.PI / 3, Math.PI / 3);
+        ball.vx = direction * speed * Math.cos(angle);
+        ball.vy = speed * Math.sin(angle);
+      }
+
+      function pointFor(side) {
+        if (side === 'player') state.playerScore += 1; else state.cpuScore += 1;
+        scoreNodes.player.textContent = state.playerScore; scoreNodes.cpu.textContent = state.cpuScore;
+        if (state.playerScore >= goal || state.cpuScore >= goal) {
+          state.mode = 'over'; pauseButton.disabled = true;
+          overlayTitle.textContent = state.playerScore >= goal ? 'Puffle-tastic! You win!' : 'The Puffle Keeper wins!';
+          overlayCopy.textContent = state.playerScore >= goal ? `Final score: ${state.playerScore}–${state.cpuScore}. The rink is yours!` : `Final score: ${state.playerScore}–${state.cpuScore}. Fancy a rematch?`;
+          startButton.textContent = 'Play again'; overlay.hidden = false;
+        } else {
+          resetBall(side === 'player' ? -1 : 1);
+        }
+      }
+
+      function movePaddle() {
+        let direction = 0;
+        if (keys.has('w') || keys.has('arrowup')) direction -= 1;
+        if (keys.has('s') || keys.has('arrowdown')) direction += 1;
+        if (touchDirection) direction = touchDirection;
+        paddle.playerY = clamp(paddle.playerY + direction * paddle.speed, 8, H - paddle.h - 8);
+        if (state.playerTarget !== null) {
+          paddle.playerY = clamp(state.playerTarget - paddle.h / 2, 8, H - paddle.h - 8);
+        }
+        // The keeper follows the ball with a little lag, so the rally stays winnable.
+        const cpuCenter = paddle.cpuY + paddle.h / 2;
+        const target = ball.vx > 0 ? ball.y : H / 2 + Math.sin(performance.now() / 850) * 95;
+        const diff = target - cpuCenter;
+        paddle.cpuY = clamp(paddle.cpuY + clamp(diff * .045, -3.4, 3.4), 8, H - paddle.h - 8);
+      }
+
+      function update(dt) {
+        const factor = Math.min(2, dt / 16.67);
+        movePaddle();
+        ball.x += ball.vx * factor; ball.y += ball.vy * factor;
+        if (ball.y - ball.r < 8) { ball.y = 8 + ball.r; ball.vy = Math.abs(ball.vy); }
+        if (ball.y + ball.r > H - 8) { ball.y = H - 8 - ball.r; ball.vy = -Math.abs(ball.vy); }
+        const leftX = paddle.margin; const rightX = W - paddle.margin - paddle.w;
+        if (ball.vx < 0 && ball.x - ball.r <= leftX + paddle.w && ball.x > leftX && ball.y + ball.r >= paddle.playerY && ball.y - ball.r <= paddle.playerY + paddle.h) {
+          ball.x = leftX + paddle.w + ball.r; const offset = (ball.y - (paddle.playerY + paddle.h / 2)) / (paddle.h / 2);
+          accelerateBounce(1, offset); changePuffle(ball.x, ball.y);
+        }
+        if (ball.vx > 0 && ball.x + ball.r >= rightX && ball.x < rightX + paddle.w && ball.y + ball.r >= paddle.cpuY && ball.y - ball.r <= paddle.cpuY + paddle.h) {
+          ball.x = rightX - ball.r; const offset = (ball.y - (paddle.cpuY + paddle.h / 2)) / (paddle.h / 2);
+          accelerateBounce(-1, offset); changePuffle(ball.x, ball.y);
+        }
+        state.particles.forEach(p => { p.x += p.vx * factor; p.y += p.vy * factor; p.vx *= .97; p.vy *= .97; p.life -= factor; });
+        if (ball.x + ball.r < 0) pointFor('cpu');
+        if (ball.x - ball.r > W) pointFor('player');
+      }
+
+      function frame(time) {
+        if (state.mode !== 'playing') return;
+        const dt = state.lastFrame ? time - state.lastFrame : 16.67; state.lastFrame = time;
+        update(dt); drawCourt();
+        if (state.mode === 'playing') requestAnimationFrame(frame);
+      }
+
+      function startGame() {
+        if (state.mode === 'over' || state.mode === 'ready') {
+          state.playerScore = 0; state.cpuScore = 0; ball.puffleIndex = 0;
+          scoreNodes.player.textContent = '0'; scoreNodes.cpu.textContent = '0'; updateChip(); resetBall(Math.random() < .5 ? -1 : 1);
+        }
+        state.mode = 'playing'; state.lastFrame = 0; overlay.hidden = true; pauseButton.disabled = false; pauseButton.textContent = 'Pause'; canvas.focus();
+        requestAnimationFrame(frame);
+      }
+
+      function togglePause() {
+        if (state.mode === 'playing') {
+          state.mode = 'paused'; overlayTitle.textContent = 'Taking a breather'; overlayCopy.textContent = 'The puffle will be right here when you are ready.'; startButton.textContent = 'Resume game'; overlay.hidden = false; pauseButton.textContent = 'Resume'; drawCourt();
+        } else if (state.mode === 'paused') startGame();
+      }
+
+      function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
+
+      document.addEventListener('keydown', event => {
+        const key = event.key.toLowerCase();
+        if (['arrowup', 'arrowdown', ' '].includes(key)) event.preventDefault();
+        keys.add(key);
+        if (key === ' ' && !event.repeat && ['ready', 'over'].includes(state.mode)) startGame();
+        else if (key === ' ' && !event.repeat) togglePause();
+      });
+      document.addEventListener('keyup', event => keys.delete(event.key.toLowerCase()));
+      window.addEventListener('blur', () => { keys.clear(); touchDirection = 0; });
+      canvas.addEventListener('pointerdown', event => { canvas.setPointerCapture(event.pointerId); const rect = canvas.getBoundingClientRect(); state.playerTarget = (event.clientY - rect.top) / rect.height * H; });
+      canvas.addEventListener('pointermove', event => { if (event.buttons) { const rect = canvas.getBoundingClientRect(); state.playerTarget = (event.clientY - rect.top) / rect.height * H; } });
+      canvas.addEventListener('pointerup', () => { state.playerTarget = null; });
+      canvas.addEventListener('pointercancel', () => { state.playerTarget = null; });
+      function bindTouchButton(id, direction) {
+        const button = document.getElementById(id);
+        button.addEventListener('pointerdown', event => { event.preventDefault(); touchDirection = direction; button.setPointerCapture(event.pointerId); });
+        for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) button.addEventListener(name, () => { if (touchDirection === direction) touchDirection = 0; });
+      }
+      bindTouchButton('up-button', -1); bindTouchButton('down-button', 1);
+      startButton.addEventListener('click', startGame);
+      pauseButton.addEventListener('click', togglePause);
+      drawCourt(); updateChip();
+    })();
+  </script>
+</body>
+</html>
